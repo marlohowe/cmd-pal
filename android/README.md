@@ -16,19 +16,22 @@ cd android
 gradle assembleDebug
 ```
 
-The APK is written to `app\build\outputs\apk\debug\app-debug.apk`. Install it on a connected device with:
+The **Android tests** GitHub Actions workflow bootstraps JDK 17, Gradle 8.9, and Android SDK 35, then runs the calculator unit tests on Android changes.
+
+## Signed Android release
+
+A release APK is signed with a persistent upload key. Generate a new PKCS#12 keystore locally with JDK 17:
 
 ```powershell
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+.\create-release-keystore.ps1
 ```
 
-The tested debug APK from source commit `116df22` is also checked in here as `CMD-Pal-Android-debug.apk`. Install that copy with:
+When `keytool` asks for the private-key password, press Enter to reuse the keystore password. The script writes the keystore and its Base64 value under `release-signing\`, which is git-ignored. Back up `cmd-pal-release.p12` securely. In the repository's **Settings → Secrets and variables → Actions**, add:
 
-```powershell
-adb install -r CMD-Pal-Android-debug.apk
-```
+- `ANDROID_KEYSTORE_BASE64`: the contents of `release-signing\ANDROID_KEYSTORE_BASE64.txt`
+- `ANDROID_KEYSTORE_PASSWORD`: the password used to create the keystore
 
-The **Android debug APK** GitHub Actions workflow bootstraps JDK 17, Gradle 8.9, and Android SDK 35, runs the unit tests, assembles the same debug APK, and uploads it as the `cmd-pal-android-debug-apk` workflow artifact for 14 days. It runs on pushes to the Android branch when Android files change, or can be started with **Actions → Android debug APK → Run workflow**. The artifact is not a GitHub Release.
+Never commit or paste the keystore or password into chat. Once those secrets are configured, run **Actions → Android release → Run workflow**. The workflow tests and builds the signed release APK, then creates a GitHub Release with tag `android-v<version_name>` and attaches `app-release.apk`. Increase `version_code` for every subsequent Android update. The first release defaults to version name `1.0.0` and version code `1`.
 
 ## Using the floating launcher
 

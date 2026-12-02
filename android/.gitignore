@@ -2,3 +2,7 @@
 local.properties
 **/build/
 captures/
+release-signing/
+*.jks
+*.keystore
+*.p12
