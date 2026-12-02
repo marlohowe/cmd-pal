@@ -22,6 +22,12 @@ The APK is written to `app\build\outputs\apk\debug\app-debug.apk`. Install it on
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
+The tested debug APK from source commit `116df22` is also checked in here as `CMD-Pal-Android-debug.apk`. Install that copy with:
+
+```powershell
+adb install -r CMD-Pal-Android-debug.apk
+```
+
 The **Android debug APK** GitHub Actions workflow bootstraps JDK 17, Gradle 8.9, and Android SDK 35, runs the unit tests, assembles the same debug APK, and uploads it as the `cmd-pal-android-debug-apk` workflow artifact for 14 days. It runs on pushes to the Android branch when Android files change, or can be started with **Actions → Android debug APK → Run workflow**. The artifact is not a GitHub Release.
 
 ## Using the floating launcher
