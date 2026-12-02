@@ -4,6 +4,15 @@ CMD Pal is a small Tkinter launcher for Windows. It can search installed apps
 and files, keep favorites and recent apps, run saved website/program shortcuts,
 and provide a quick calculator and explicit web search.
 
+## Android app
+
+A separate native Android counterpart lives in [`android`](android/). It has a
+phone-friendly settings activity and a user-started floating launcher, with
+installed-app search, favorites and recents, web shortcuts, web search, and a
+safe calculator. See [`android/README.md`](android/README.md) for build and
+overlay-permission instructions. The Android app does not replace or depend on
+the Windows desktop launcher.
+
 ## Run
 
 Install Python 3.10 or newer, then run the source version:
