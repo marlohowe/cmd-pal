@@ -152,10 +152,10 @@ final class Calculator {
         if (nodes > 40) {
             throw new IllegalArgumentException("Expression is too complex.");
         }
+    }
 
-        private boolean isAsciiDigit(char value) {
-            return value >= '0' && value <= '9';
-        }
+    private boolean isAsciiDigit(char value) {
+        return value >= '0' && value <= '9';
     }
 
     private boolean take(char expected) {
