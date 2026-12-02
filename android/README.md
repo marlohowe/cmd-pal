@@ -1,6 +1,6 @@
 # CMD Pal for Android
 
-This is a separate native Android app; it does not depend on or port the desktop Python/Tkinter launcher. It includes a user-started floating launcher, installed-app search, favorites and recents, web search, a safe arithmetic calculator, configurable web shortcuts, and a light/dark appearance setting.
+This is a separate native Android app; it does not depend on or port the desktop Python/Tkinter launcher. It includes a user-started floating launcher, installed-app search, favorites and recents, configurable web search, a safe arithmetic calculator, configurable web shortcuts, and appearance settings.
 
 ## Requirements
 
@@ -35,7 +35,9 @@ Never commit or paste the keystore or password into chat. Once those secrets are
 
 ## Using the floating launcher
 
-Open CMD Pal and choose **Grant overlay access**. Android opens its system permission screen; enable **Display over other apps** for CMD Pal, return to the app, and tap **Start floating launcher**. The compact translucent pill can be dragged by its title. Tap it to expand the app search, shortcuts, web search, and calculator. Stop it with the close button, the app's **Stop floating launcher** button, or the ongoing notification's **Stop** action.
+Open CMD Pal and choose **Grant overlay access**. Android opens its system permission screen; enable **Display over other apps** for CMD Pal, return to the app, and tap **Start floating launcher**. The small translucent pill can be dragged by its title. Tap it to expand the app search, shortcuts, web search, and calculator. In **Settings and shortcuts**, adjust compact mode, panel size, transparency, and the Google/DuckDuckGo/Bing search provider; changes apply to a running overlay immediately. Stop it with the close button, the app's **Stop floating launcher** button, or the ongoing notification's **Stop** action.
+
+Appearance, search provider, shortcuts, favorites, and recents are stored locally in CMD Pal's private app preferences. Android backup is disabled, so these settings remain on the device and are not included in cloud backups.
 
 The overlay is never started on boot. It uses a foreground service and persistent notification only after the user starts it. No contacts, storage, location, or `QUERY_ALL_PACKAGES` permission is requested; app visibility is limited to activities with launcher icons.
 

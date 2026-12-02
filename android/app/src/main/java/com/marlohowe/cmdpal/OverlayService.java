@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.content.pm.PackageManager;
@@ -54,12 +55,25 @@ public final class OverlayService extends Service {
     private int overlayBackgroundColor;
     private boolean expanded;
     private List<LauncherApp> installedApps;
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener =
+            (preferences, key) -> {
+                if (panel == null) {
+                    return;
+                }
+                if (Prefs.requiresOverlayRerender(key)) {
+                    refreshOverlay();
+                } else if (expanded) {
+                    renderResults(queryInput == null ? "" : queryInput.getText().toString());
+                }
+            };
 
     @Override
     public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         installedApps = loadApps();
+        getSharedPreferences("cmd_pal", MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(preferenceListener);
     }
 
     @Override
@@ -106,18 +120,16 @@ public final class OverlayService extends Service {
     }
 
     private void createOverlay() {
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int width = Math.min(dp(330), screenWidth - dp(24));
         windowParams = new WindowManager.LayoutParams(
-                width,
+                overlayWidth(),
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         windowParams.gravity = Gravity.TOP | Gravity.END;
-        windowParams.x = dp(12);
-        windowParams.y = dp(120);
+        windowParams.x = uiDp(12);
+        windowParams.y = uiDp(120);
         renderOverlay();
         try {
             windowManager.addView(panel, windowParams);
@@ -131,37 +143,42 @@ public final class OverlayService extends Service {
         results = null;
         calculation = null;
         boolean light = Prefs.lightTheme(this);
+        int opacity = Prefs.overlayOpacity(this);
         overlayTextColor = light ? Color.rgb(28, 35, 46) : Color.WHITE;
         overlayMutedColor = light ? Color.rgb(83, 97, 116) : 0xFFD8E1EF;
-        overlayBackgroundColor = light ? 0xE9F4F6FA : 0xD91A202B;
+        overlayBackgroundColor = light
+                ? Color.argb(Math.round(255 * opacity / 100f), 244, 246, 250)
+                : Color.argb(Math.round(255 * opacity / 100f), 26, 32, 43);
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(10), dp(12), dp(12));
+        int panelPadding = uiDp(expanded ? 12 : (Prefs.compactOverlay(this) ? 5 : 10));
+        panel.setPadding(panelPadding, uiDp(expanded ? 10 : 4),
+                panelPadding, uiDp(expanded ? 12 : 4));
         GradientDrawable background = new GradientDrawable();
         background.setColor(overlayBackgroundColor);
-        background.setCornerRadius(dp(20));
-        background.setStroke(dp(1), 0x806F829E);
+        background.setCornerRadius(uiDp(expanded ? 20 : 16));
+        background.setStroke(uiDp(1), 0x806F829E);
         panel.setBackground(background);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("CMD PAL", 15, overlayTextColor);
+        boolean compact = Prefs.compactOverlay(this);
+        TextView title = text(compact && !expanded ? "CMD" : "CMD PAL",
+                expanded ? 15 : 12, overlayTextColor);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setOnTouchListener(new DragHandler());
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
+        header.addView(title, new LinearLayout.LayoutParams(0,
+                uiDp(expanded ? 42 : 30), 1));
 
-        Button toggle = button(expanded ? "−" : "⌕");
+        Button toggle = expanded ? button("−") : smallButton("⌕");
         toggle.setOnClickListener(view -> toggleExpanded());
         header.addView(toggle);
-        Button close = button("×");
+        Button close = expanded ? button("×") : smallButton("×");
         close.setOnClickListener(view -> stopSelf());
         header.addView(close);
         panel.addView(header);
 
         if (!expanded) {
-            TextView hint = text("Tap ⌕ to open • drag title to move", 12, overlayMutedColor);
-            hint.setGravity(Gravity.CENTER);
-            panel.addView(hint);
             return;
         }
 
@@ -172,6 +189,7 @@ public final class OverlayService extends Service {
         queryInput.setHintTextColor(overlayMutedColor);
         queryInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         queryInput.setBackgroundColor(light ? 0x223F4A5C : 0x553F4A5C);
+        queryInput.setTextSize(14 * Prefs.overlayScale(this) / 100f);
         queryInput.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence value, int start, int count, int after) {
@@ -187,15 +205,15 @@ public final class OverlayService extends Service {
             }
         });
         panel.addView(queryInput, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+                LinearLayout.LayoutParams.MATCH_PARENT, uiDp(48)));
 
         LinearLayout actions = new LinearLayout(this);
         Button search = button("Web search");
         search.setOnClickListener(view -> searchWeb());
-        actions.addView(search, new LinearLayout.LayoutParams(0, dp(42), 1));
+        actions.addView(search, new LinearLayout.LayoutParams(0, uiDp(42), 1));
         Button calculate = button("Calculate");
         calculate.setOnClickListener(view -> calculate());
-        actions.addView(calculate, new LinearLayout.LayoutParams(0, dp(42), 1));
+        actions.addView(calculate, new LinearLayout.LayoutParams(0, uiDp(42), 1));
         panel.addView(actions);
 
         calculation = text("", 14, light ? Color.rgb(32, 112, 62) : 0xFFBCE6C9);
@@ -206,8 +224,31 @@ public final class OverlayService extends Service {
         results.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(results);
         panel.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(250)));
+                LinearLayout.LayoutParams.MATCH_PARENT, uiDp(250)));
         renderResults("");
+    }
+
+    private int overlayWidth() {
+        int preferredWidth = expanded ? 330 : (Prefs.compactOverlay(this) ? 116 : 210);
+        int scaledWidth = uiDp(preferredWidth);
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        return Math.min(scaledWidth, Math.max(1, screenWidth - dp(16)));
+    }
+
+    private void refreshOverlay() {
+        boolean attached = panel.isAttachedToWindow();
+        if (attached) {
+            windowManager.removeView(panel);
+        }
+        windowParams.width = overlayWidth();
+        renderOverlay();
+        if (attached) {
+            try {
+                windowManager.addView(panel, windowParams);
+            } catch (WindowManager.BadTokenException exception) {
+                stopSelf();
+            }
+        }
     }
 
     private void toggleExpanded() {
@@ -216,6 +257,7 @@ public final class OverlayService extends Service {
 
     private void setExpanded(boolean value) {
         expanded = value;
+        windowParams.width = overlayWidth();
         if (expanded) {
             windowParams.flags &= ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         } else {
@@ -287,12 +329,12 @@ public final class OverlayService extends Service {
         ImageView icon = new ImageView(this);
         icon.setImageDrawable(app.icon);
         icon.setContentDescription(app.label);
-        row.addView(icon, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        row.addView(icon, new LinearLayout.LayoutParams(uiDp(36), uiDp(36)));
 
         TextView name = text(app.label, 14, overlayTextColor);
-        name.setPadding(dp(8), dp(6), dp(4), dp(6));
+        name.setPadding(uiDp(8), uiDp(6), uiDp(4), uiDp(6));
         name.setOnClickListener(view -> launchApp(app));
-        row.addView(name, new LinearLayout.LayoutParams(0, dp(46), 1));
+        row.addView(name, new LinearLayout.LayoutParams(0, uiDp(46), 1));
 
         Button star = button(favorite ? "★" : "☆");
         star.setContentDescription(favorite ? "Remove " + app.label + " from favorites"
@@ -323,7 +365,7 @@ public final class OverlayService extends Service {
             Toast.makeText(this, "Enter a search term first.", Toast.LENGTH_SHORT).show();
             return;
         }
-        openUrl("https://www.google.com/search?q=" + Uri.encode(query));
+        openUrl(Prefs.searchUrl(this, query));
     }
 
     private void calculate() {
@@ -371,18 +413,33 @@ public final class OverlayService extends Service {
     private Button button(String label) {
         Button button = new Button(this);
         button.setText(label);
-        button.setTextSize(13);
-        button.setMinHeight(dp(38));
-        button.setMinimumHeight(dp(38));
+        button.setTextSize(13 * Prefs.overlayScale(this) / 100f);
+        button.setMinHeight(uiDp(38));
+        button.setMinimumHeight(uiDp(38));
+        return button;
+    }
+
+    private Button smallButton(String label) {
+        Button button = button(label);
+        button.setTextSize(12 * Prefs.overlayScale(this) / 100f);
+        button.setMinWidth(uiDp(30));
+        button.setMinimumWidth(uiDp(30));
+        button.setMinHeight(uiDp(30));
+        button.setMinimumHeight(uiDp(30));
+        button.setPadding(0, 0, 0, 0);
         return button;
     }
 
     private TextView text(String value, int size, int color) {
         TextView text = new TextView(this);
         text.setText(value);
-        text.setTextSize(size);
+        text.setTextSize(size * Prefs.overlayScale(this) / 100f);
         text.setTextColor(color);
         return text;
+    }
+
+    private int uiDp(int value) {
+        return dp(Math.round(value * Prefs.overlayScale(this) / 100f));
     }
 
     private int dp(int value) {
@@ -391,6 +448,8 @@ public final class OverlayService extends Service {
 
     @Override
     public void onDestroy() {
+        getSharedPreferences("cmd_pal", MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(preferenceListener);
         if (panel != null && panel.isAttachedToWindow()) {
             windowManager.removeView(panel);
         }

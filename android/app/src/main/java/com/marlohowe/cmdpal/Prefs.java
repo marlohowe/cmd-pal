@@ -19,6 +19,10 @@ final class Prefs {
     private static final String RECENTS = "recents";
     private static final String SHORTCUTS = "shortcuts";
     private static final String LIGHT_THEME = "light_theme";
+    private static final String COMPACT_OVERLAY = "compact_overlay";
+    private static final String OVERLAY_SCALE = "overlay_scale";
+    private static final String OVERLAY_OPACITY = "overlay_opacity";
+    private static final String SEARCH_PROVIDER = "search_provider";
 
     private Prefs() {
     }
@@ -76,6 +80,62 @@ final class Prefs {
         get(context).edit().putBoolean(LIGHT_THEME, light).apply();
     }
 
+    static boolean compactOverlay(Context context) {
+        return get(context).getBoolean(COMPACT_OVERLAY, true);
+    }
+
+    static void setCompactOverlay(Context context, boolean compact) {
+        get(context).edit().putBoolean(COMPACT_OVERLAY, compact).apply();
+    }
+
+    static int overlayScale(Context context) {
+        return clamp(get(context).getInt(OVERLAY_SCALE, 85), 65, 120);
+    }
+
+    static void setOverlayScale(Context context, int scale) {
+        get(context).edit().putInt(OVERLAY_SCALE, clamp(scale, 65, 120)).apply();
+    }
+
+    static int overlayOpacity(Context context) {
+        return clamp(get(context).getInt(OVERLAY_OPACITY, 85), 35, 100);
+    }
+
+    static void setOverlayOpacity(Context context, int opacity) {
+        get(context).edit().putInt(OVERLAY_OPACITY, clamp(opacity, 35, 100)).apply();
+    }
+
+    static String searchProvider(Context context) {
+        String provider = get(context).getString(SEARCH_PROVIDER, "google");
+        return isSearchProvider(provider) ? provider : "google";
+    }
+
+    static void setSearchProvider(Context context, String provider) {
+        if (!isSearchProvider(provider)) {
+            throw new IllegalArgumentException("Unsupported search provider");
+        }
+        get(context).edit().putString(SEARCH_PROVIDER, provider).apply();
+    }
+
+    static String searchUrl(Context context, String query) {
+        String baseUrl;
+        switch (searchProvider(context)) {
+            case "duckduckgo":
+                baseUrl = "https://duckduckgo.com/?q=";
+                break;
+            case "bing":
+                baseUrl = "https://www.bing.com/search?q=";
+                break;
+            default:
+                baseUrl = "https://www.google.com/search?q=";
+        }
+        return baseUrl + android.net.Uri.encode(query);
+    }
+
+    static boolean requiresOverlayRerender(String key) {
+        return LIGHT_THEME.equals(key) || COMPACT_OVERLAY.equals(key)
+                || OVERLAY_SCALE.equals(key) || OVERLAY_OPACITY.equals(key);
+    }
+
     static List<WebShortcut> shortcuts(Context context) {
         String json = get(context).getString(SHORTCUTS, "[]");
         List<WebShortcut> result = new ArrayList<>();
@@ -105,4 +165,14 @@ final class Prefs {
         }
         get(context).edit().putString(SHORTCUTS, array.toString()).apply();
     }
+
+    private static boolean isSearchProvider(String provider) {
+        return "google".equals(provider) || "duckduckgo".equals(provider)
+                || "bing".equals(provider);
+    }
+
+    private static int clamp(int value, int minimum, int maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
+    }
+
 }

@@ -9,7 +9,10 @@ import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -48,6 +51,68 @@ public final class SettingsActivity extends Activity {
             render();
         });
         page.addView(themeButton);
+
+        TextView uiHeading = new TextView(this);
+        uiHeading.setText("Launcher appearance");
+        uiHeading.setTextColor(foreground);
+        uiHeading.setTextSize(20);
+        uiHeading.setPadding(0, dp(22), 0, dp(8));
+        page.addView(uiHeading);
+
+        Switch compactSwitch = new Switch(this);
+        compactSwitch.setText("Compact floating button");
+        compactSwitch.setTextColor(foreground);
+        compactSwitch.setChecked(Prefs.compactOverlay(this));
+        compactSwitch.setOnCheckedChangeListener((button, checked) ->
+                Prefs.setCompactOverlay(this, checked));
+        page.addView(compactSwitch);
+
+        TextView compactDescription = settingDescription(
+                "Use a small pill while collapsed. Turn this off for a wider launcher.");
+        page.addView(compactDescription);
+
+        addSliderSetting(page, foreground, "Launcher size",
+                "Smaller values make the floating panel and its controls smaller.",
+                Prefs.overlayScale(this), 65, 120, "%", value -> Prefs.setOverlayScale(this, value));
+        addSliderSetting(page, foreground, "Panel opacity",
+                "Choose how transparent the floating panel looks.",
+                Prefs.overlayOpacity(this), 35, 100, "%", value -> Prefs.setOverlayOpacity(this, value));
+
+        TextView searchHeading = new TextView(this);
+        searchHeading.setText("Web search provider");
+        searchHeading.setTextColor(foreground);
+        searchHeading.setTextSize(16);
+        searchHeading.setPadding(0, dp(14), 0, dp(4));
+        page.addView(searchHeading);
+
+        Spinner searchProvider = new Spinner(this);
+        String[] providerLabels = {"Google", "DuckDuckGo", "Bing"};
+        String[] providerKeys = {"google", "duckduckgo", "bing"};
+        android.widget.ArrayAdapter<String> providerAdapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, providerLabels);
+        providerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        searchProvider.setAdapter(providerAdapter);
+        int selectedProvider = 0;
+        String savedProvider = Prefs.searchProvider(this);
+        for (int index = 0; index < providerKeys.length; index++) {
+            if (providerKeys[index].equals(savedProvider)) {
+                selectedProvider = index;
+                break;
+            }
+        }
+        searchProvider.setSelection(selectedProvider);
+        searchProvider.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
+                Prefs.setSearchProvider(SettingsActivity.this, providerKeys[position]);
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        page.addView(searchProvider);
 
         TextView shortcutHeading = new TextView(this);
         shortcutHeading.setText("Web shortcuts");
@@ -101,6 +166,51 @@ public final class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);
+    }
+
+    private void addSliderSetting(LinearLayout parent, int foreground, String title,
+                                  String description, int initialValue, int minimum, int maximum,
+                                  String suffix, java.util.function.IntConsumer onSave) {
+        TextView label = new TextView(this);
+        label.setText(title + ": " + initialValue + suffix);
+        label.setTextColor(foreground);
+        label.setTextSize(16);
+        label.setPadding(0, dp(14), 0, 0);
+        parent.addView(label);
+
+        TextView helper = settingDescription(description);
+        parent.addView(helper);
+
+        SeekBar slider = new SeekBar(this);
+        slider.setMax(maximum - minimum);
+        slider.setProgress(Math.max(0, Math.min(slider.getMax(), initialValue - minimum)));
+        slider.setContentDescription(title);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                label.setText(title + ": " + (minimum + progress) + suffix);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                onSave.accept(minimum + seekBar.getProgress());
+            }
+        });
+        parent.addView(slider);
+    }
+
+    private TextView settingDescription(String description) {
+        TextView helper = new TextView(this);
+        helper.setText(description);
+        helper.setTextColor(Prefs.lightTheme(this)
+                ? Color.rgb(83, 97, 116) : Color.rgb(190, 201, 218));
+        helper.setTextSize(13);
+        helper.setPadding(0, dp(2), 0, dp(4));
+        return helper;
     }
 
     private void addShortcut(EditText labelInput, EditText urlInput) {

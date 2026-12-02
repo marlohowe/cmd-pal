@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Run Android unit tests
+    name: Test and assemble debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,5 +41,13 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Run unit tests
-        run: gradle --no-daemon -p android clean testDebugUnitTest
+      - name: Run unit tests and assemble APK
+        run: gradle --no-daemon -p android clean testDebugUnitTest assembleDebug
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cmd-pal-android-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
